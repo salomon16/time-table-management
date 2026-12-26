@@ -19,6 +19,8 @@ edt:
     login: ${EDT_ADMIN_LOGIN:admin}
     # Vide : un mot de passe aléatoire est généré et affiché au premier démarrage.
     password: ${EDT_ADMIN_PASSWORD:}
+    # true : redonne un mot de passe au compte existant au démarrage.
+    reset: ${EDT_ADMIN_RESET:false}
 ---
 # Données d'exemple, utilisables avec H2 ou PostgreSQL
 spring:

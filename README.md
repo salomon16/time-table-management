@@ -48,8 +48,17 @@ vide pour y charger les données d'exemple.
 | `EDT_DB_USER`, `EDT_DB_PASSWORD` | Compte PostgreSQL | `edt` / `edt` |
 | `EDT_ADMIN_LOGIN` | Premier administrateur | `admin` |
 | `EDT_ADMIN_PASSWORD` | Son mot de passe | aléatoire, affiché dans les journaux |
+| `EDT_ADMIN_RESET` | `true` : redéfinit ce mot de passe au démarrage | `false` |
 
-Le compte administrateur n'est créé que si la base ne contient aucun utilisateur.
+Le compte administrateur n'est créé que si la base ne contient aucun utilisateur : ensuite,
+`EDT_ADMIN_PASSWORD` seul ne change rien. Mot de passe oublié, sous PowerShell :
+
+```powershell
+$env:EDT_ADMIN_RESET='true'; $env:EDT_ADMIN_PASSWORD='nouveau-mot-de-passe'; mvn spring-boot:run
+```
+
+Une fois connecté, arrêter le backend, puis retirer la variable avant de le relancer :
+`Remove-Item Env:EDT_ADMIN_RESET`.
 
 ## Produire un seul fichier à déployer
 

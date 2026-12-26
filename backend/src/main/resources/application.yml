@@ -1,0 +1,36 @@
+spring:
+  application.name: edt
+  profiles.group.dev: demo
+  datasource:
+    url: ${EDT_DB_URL:jdbc:postgresql://localhost:5432/edt}
+    username: ${EDT_DB_USER:edt}
+    password: ${EDT_DB_PASSWORD:edt}
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+    properties.hibernate.default_batch_fetch_size: 50
+server:
+  servlet.session:
+    timeout: 60m
+    cookie: { http-only: true, same-site: lax }
+edt:
+  admin:
+    login: ${EDT_ADMIN_LOGIN:admin}
+    # Vide : un mot de passe aléatoire est généré et affiché au premier démarrage.
+    password: ${EDT_ADMIN_PASSWORD:}
+---
+# Données d'exemple, utilisables avec H2 ou PostgreSQL
+spring:
+  config.activate.on-profile: demo
+  flyway.locations: classpath:db/migration,classpath:db/demo
+---
+# Développement sans PostgreSQL : base en mémoire
+spring:
+  config.activate.on-profile: dev
+  datasource:
+    url: jdbc:h2:mem:edt;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+edt:
+  admin:
+    password: admin1234

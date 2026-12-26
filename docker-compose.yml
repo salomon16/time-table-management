@@ -1,0 +1,15 @@
+# Base PostgreSQL locale : docker compose up -d
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: edt
+      POSTGRES_USER: edt
+      POSTGRES_PASSWORD: edt
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - edt-donnees:/var/lib/postgresql/data
+
+volumes:
+  edt-donnees:

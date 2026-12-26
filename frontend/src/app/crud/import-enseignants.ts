@@ -1,52 +1,67 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, ElementRef, inject, output, signal, viewChild } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatButton } from '@angular/material/button';
+import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
 import { firstValueFrom } from 'rxjs';
+import { lectureApi } from '../core/liste';
 import { Notifications } from '../core/notifications';
 
 @Component({
   selector: 'app-import-enseignants',
-  imports: [ReactiveFormsModule],
+  imports: [
+    MatButton,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInput,
+    MatSelectModule,
+    ReactiveFormsModule,
+  ],
   template: `
-    <dialog #fenetre>
-      <form [formGroup]="formulaire" (ngSubmit)="importer()">
-        <h2>Importer des enseignants fictifs</h2>
-        <p class="discret">
+    <h2 mat-dialog-title>Importer des enseignants fictifs</h2>
+    <form [formGroup]="formulaire" (ngSubmit)="importer()">
+      <mat-dialog-content>
+        <p>
           Identités inventées par l'API publique randomuser.me. Grade, statut, spécialité et
           disponibilités sont tirés au sort parmi vos données.
         </p>
         <div class="champs">
-          <label>
-            Nombre (100 au maximum) *
-            <input type="number" min="1" max="100" formControlName="nombre" />
-          </label>
-          <label>
-            Département *
-            <select formControlName="departementId">
-              <option [ngValue]="null">Choisir…</option>
-              @for (d of departements(); track d.id) {
-                <option [ngValue]="d.id">{{ d.nom }}</option>
+          <mat-form-field>
+            <mat-label>Nombre</mat-label>
+            <input matInput type="number" min="1" max="100" formControlName="nombre" required />
+            <mat-error>Entre 1 et 100</mat-error>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Département</mat-label>
+            <mat-select formControlName="departementId" required>
+              @for (d of departements.value(); track d.id) {
+                <mat-option [value]="d.id">{{ d.nom }}</mat-option>
               }
-            </select>
-          </label>
+            </mat-select>
+            <mat-error>Choix obligatoire</mat-error>
+          </mat-form-field>
         </div>
-        <div class="actions">
-          <button type="button" (click)="fermer()">Annuler</button>
-          <button class="principal" [disabled]="formulaire.invalid || enCours()">
-            {{ enCours() ? 'Import en cours…' : 'Importer' }}
-          </button>
-        </div>
-      </form>
-    </dialog>
+      </mat-dialog-content>
+      <mat-dialog-actions align="end">
+        <button matButton type="button" mat-dialog-close>Annuler</button>
+        <button matButton="filled" [disabled]="enCours()">
+          {{ enCours() ? 'Import en cours…' : 'Importer' }}
+        </button>
+      </mat-dialog-actions>
+    </form>
   `,
 })
 export class ImportEnseignants {
-  readonly importe = output<void>();
-
   private readonly http = inject(HttpClient);
   private readonly notifications = inject(Notifications);
-  private readonly fenetre = viewChild.required<ElementRef<HTMLDialogElement>>('fenetre');
-  protected readonly departements = signal<{ id: number; nom: string }[]>([]);
+  private readonly fenetre = inject(MatDialogRef<ImportEnseignants, boolean>);
+  protected readonly departements = lectureApi<{ id: number; nom: string }[]>(
+    () => '/api/departements',
+    [],
+  );
   protected readonly enCours = signal(false);
   protected readonly formulaire = new FormGroup({
     nombre: new FormControl(20, [
@@ -58,18 +73,11 @@ export class ImportEnseignants {
     departementId: new FormControl<number | null>(null, Validators.required),
   });
 
-  async ouvrir() {
-    this.departements.set(
-      await firstValueFrom(this.http.get<{ id: number; nom: string }[]>('/api/departements')),
-    );
-    this.fenetre().nativeElement.showModal();
-  }
-
-  protected fermer() {
-    this.fenetre().nativeElement.close();
-  }
-
   protected async importer() {
+    if (this.formulaire.invalid) {
+      this.formulaire.markAllAsTouched();
+      return;
+    }
     this.enCours.set(true);
     try {
       const { importes, ignores } = await firstValueFrom(
@@ -82,8 +90,7 @@ export class ImportEnseignants {
         `${importes} enseignant(s) importé(s)` +
           (ignores ? `, ${ignores} déjà présent(s) et ignoré(s).` : '.'),
       );
-      this.fermer();
-      this.importe.emit();
+      this.fenetre.close(true);
     } catch {
       // Message déjà affiché par l'intercepteur.
     } finally {

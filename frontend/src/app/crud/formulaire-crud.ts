@@ -1,15 +1,13 @@
 import { HttpClient } from '@angular/common/http';
-import {
-  ChangeDetectorRef,
-  Component,
-  ElementRef,
-  inject,
-  input,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { MatButton } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
+import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggle } from '@angular/material/slide-toggle';
 import { firstValueFrom } from 'rxjs';
 import { Champ, Ligne, Ressource } from './ressources';
 
@@ -18,153 +16,180 @@ interface Option {
   libelle: string;
 }
 
+export interface DonneesFormulaire {
+  ressource: Ressource;
+  /** Élément à modifier, ou null pour une création. */
+  ligne: Ligne | null;
+}
+
 /** Fenêtre de création ou de modification, construite d'après les champs de la ressource. */
 @Component({
   selector: 'app-formulaire-crud',
-  imports: [ReactiveFormsModule],
+  imports: [
+    MatAutocompleteModule,
+    MatButton,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInput,
+    MatSelectModule,
+    MatSlideToggle,
+    ReactiveFormsModule,
+  ],
   template: `
-    <dialog #fenetre (close)="formulaire.set(null)">
-      @if (formulaire(); as f) {
-        <form [formGroup]="f" (ngSubmit)="enregistrer(f)">
-          <h2>{{ ligne() ? 'Modifier' : 'Ajouter' }} – {{ ressource().titre }}</h2>
-          <div class="champs">
-            @for (c of ressource().champs; track c.cle) {
-              @switch (c.type) {
-                @case ('case') {
-                  <label class="case">
-                    <input type="checkbox" [formControlName]="c.cle" /> {{ c.libelle }}
-                  </label>
-                }
-                @case ('choix') {
-                  <label>
-                    {{ c.libelle }}{{ c.requis ? ' *' : '' }}
-                    <select [formControlName]="c.cle">
-                      <option [ngValue]="null">{{ c.requis ? 'Choisir…' : 'Aucun' }}</option>
-                      @for (o of options()[c.cle]; track o.valeur) {
-                        <option [ngValue]="o.valeur">{{ o.libelle }}</option>
-                      }
-                    </select>
-                  </label>
-                }
-                @case ('choix-multiple') {
-                  <fieldset class="large">
-                    <legend>{{ c.libelle }}{{ c.requis ? ' *' : '' }}</legend>
-                    @for (o of options()[c.cle]; track o.valeur) {
-                      <label class="case">
-                        <input
-                          type="checkbox"
-                          [checked]="f.controls[c.cle].value.includes(o.valeur)"
-                          (change)="basculer(f.controls[c.cle], o.valeur)"
-                        />
-                        {{ o.libelle }}
-                      </label>
-                    } @empty {
-                      <span class="discret">Aucun choix disponible.</span>
+    <h2 mat-dialog-title>{{ ligne ? 'Modifier' : 'Ajouter' }} – {{ ressource.titre }}</h2>
+    <form [formGroup]="formulaire" (ngSubmit)="enregistrer()">
+      <mat-dialog-content
+        ><div class="champs">
+          @for (c of ressource.champs; track c.cle) {
+            @switch (c.type) {
+              @case ('case') {
+                <mat-slide-toggle [formControlName]="c.cle">{{ c.libelle }}</mat-slide-toggle>
+              }
+              @case ('choix') {
+                <mat-form-field>
+                  <mat-label>{{ c.libelle }}</mat-label>
+                  <mat-select [formControlName]="c.cle" [required]="!!c.requis">
+                    @if (!c.requis) {
+                      <mat-option [value]="null">Aucun</mat-option>
                     }
-                  </fieldset>
-                }
-                @case ('nombre') {
-                  <label>
-                    {{ c.libelle }}{{ c.requis ? ' *' : '' }}
+                    @for (o of options()[c.cle]; track o.valeur) {
+                      <mat-option [value]="o.valeur">{{ o.libelle }}</mat-option>
+                    }
+                  </mat-select>
+                  <mat-error>Choix obligatoire</mat-error>
+                </mat-form-field>
+              }
+              @case ('choix-multiple') {
+                <mat-form-field class="large">
+                  <mat-label>{{ c.libelle }}</mat-label>
+                  <mat-select multiple [formControlName]="c.cle" [required]="!!c.requis">
+                    @for (o of options()[c.cle]; track o.valeur) {
+                      <mat-option [value]="o.valeur">{{ o.libelle }}</mat-option>
+                    }
+                  </mat-select>
+                  <mat-error>Choisissez au moins un élément</mat-error>
+                </mat-form-field>
+              }
+              @case ('nombre') {
+                <mat-form-field>
+                  <mat-label>{{ c.libelle }}</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    [min]="c.min ?? null"
+                    [step]="c.pas ?? 1"
+                    [formControlName]="c.cle"
+                    [required]="!!c.requis"
+                  />
+                  <mat-error>{{ messageErreur(c) }}</mat-error>
+                </mat-form-field>
+              }
+              @default {
+                <mat-form-field>
+                  <mat-label>{{ c.libelle }}</mat-label>
+                  @if (c.suggestions) {
                     <input
-                      type="number"
-                      [min]="c.min ?? null"
-                      [step]="c.pas ?? 1"
+                      matInput
                       [formControlName]="c.cle"
+                      [required]="!!c.requis"
+                      [matAutocomplete]="propositions"
                     />
-                  </label>
-                }
-                @default {
-                  <label>
-                    {{ c.libelle }}{{ c.requis ? ' *' : '' }}
+                  } @else {
                     <input
+                      matInput
                       [type]="typeHtml(c)"
                       [formControlName]="c.cle"
-                      [attr.list]="c.suggestions ? 'suggestions-' + c.cle : null"
+                      [required]="obligatoire(c)"
                       [attr.autocomplete]="c.type === 'motdepasse' ? 'new-password' : 'off'"
                     />
-                    @if (c.suggestions) {
-                      <datalist [id]="'suggestions-' + c.cle">
-                        @for (s of c.suggestions; track s) {
-                          <option [value]="s"></option>
-                        }
-                      </datalist>
+                  }
+                  <mat-autocomplete #propositions>
+                    @for (s of c.suggestions; track s) {
+                      <mat-option [value]="s">{{ s }}</mat-option>
                     }
-                    @if (c.aide) {
-                      <small class="discret">{{ c.aide }}</small>
-                    }
-                  </label>
-                }
+                  </mat-autocomplete>
+                  @if (c.aide) {
+                    <mat-hint>{{ c.aide }}</mat-hint>
+                  }
+                  <mat-error>{{ messageErreur(c) }}</mat-error>
+                </mat-form-field>
               }
             }
-          </div>
-          <div class="actions">
-            <button type="button" (click)="fermer()">Annuler</button>
-            <button class="principal" [disabled]="f.invalid || enCours()">Enregistrer</button>
-          </div>
-        </form>
-      }
-    </dialog>
+          }
+        </div></mat-dialog-content
+      >
+      <mat-dialog-actions align="end">
+        <button matButton type="button" mat-dialog-close>Annuler</button>
+        <button matButton="filled" [disabled]="enCours()">Enregistrer</button>
+      </mat-dialog-actions>
+    </form>
   `,
 })
 export class FormulaireCrud {
-  readonly ressource = input.required<Ressource>();
-  readonly enregistre = output<void>();
-
   private readonly http = inject(HttpClient);
-  private readonly vue = inject(ChangeDetectorRef);
-  private readonly fenetre = viewChild.required<ElementRef<HTMLDialogElement>>('fenetre');
-  protected readonly ligne = signal<Ligne | null>(null);
-  protected readonly formulaire = signal<FormGroup<Record<string, FormControl>> | null>(null);
+  private readonly fenetre = inject(MatDialogRef<FormulaireCrud, boolean>);
+  private readonly donnees = inject<DonneesFormulaire>(MAT_DIALOG_DATA);
+  protected readonly ressource = this.donnees.ressource;
+  protected readonly ligne = this.donnees.ligne;
   protected readonly options = signal<Record<string, Option[]>>({});
   protected readonly enCours = signal(false);
 
-  async ouvrir(ligne: Ligne | null) {
-    const champs = this.ressource().champs;
-    this.options.set(await this.chargerOptions(champs));
-    const controles: Record<string, FormControl> = {};
-    for (const c of champs) {
-      const vide = c.type === 'choix-multiple' ? [] : c.type === 'case' ? false : null;
-      const valeur = ligne ? ligne[c.cle] : c.defaut;
-      controles[c.cle] = new FormControl(valeur ?? vide, this.validateurs(c, ligne === null));
-    }
-    this.ligne.set(ligne);
-    this.formulaire.set(new FormGroup(controles));
-    this.vue.detectChanges(); // les champs doivent exister pour que la fenêtre place le focus
-    this.fenetre().nativeElement.showModal();
-  }
+  protected readonly formulaire = new FormGroup<Record<string, FormControl>>(
+    Object.fromEntries(
+      this.ressource.champs.map((c) => {
+        const vide = c.type === 'choix-multiple' ? [] : c.type === 'case' ? false : null;
+        const valeur = this.ligne ? this.ligne[c.cle] : c.defaut;
+        return [c.cle, new FormControl(valeur ?? vide, this.validateurs(c))];
+      }),
+    ),
+  );
 
-  protected fermer() {
-    this.fenetre().nativeElement.close();
+  constructor() {
+    void this.chargerOptions();
   }
 
   protected typeHtml(c: Champ) {
     return c.type === 'motdepasse' ? 'password' : c.type === 'email' ? 'email' : 'text';
   }
 
-  protected basculer(controle: FormControl, valeur: unknown) {
-    const actuel = controle.value as unknown[];
-    controle.setValue(
-      actuel.includes(valeur) ? actuel.filter((v) => v !== valeur) : [...actuel, valeur],
-    );
+  protected obligatoire(c: Champ) {
+    return !!c.requis || (c.type === 'motdepasse' && !this.ligne);
   }
 
-  protected async enregistrer(formulaire: FormGroup) {
+  protected messageErreur(c: Champ) {
+    const erreurs = this.formulaire.controls[c.cle].errors ?? {};
+    if (erreurs['required']) {
+      return 'Champ obligatoire';
+    }
+    if (erreurs['email']) {
+      return 'Adresse email invalide';
+    }
+    if (erreurs['minlength']) {
+      return `${erreurs['minlength'].requiredLength} caractères au minimum`;
+    }
+    return erreurs['min'] ? `${c.min} au minimum` : 'Valeur invalide';
+  }
+
+  protected async enregistrer() {
+    if (this.formulaire.invalid) {
+      this.formulaire.markAllAsTouched();
+      return;
+    }
     const corps = Object.fromEntries(
-      Object.entries(formulaire.getRawValue()).map(([cle, v]) => [
+      Object.entries(this.formulaire.getRawValue()).map(([cle, v]) => [
         cle,
         typeof v === 'string' ? v.trim() || null : v,
       ]),
     );
-    const adresse = `/api/${this.ressource().chemin}`;
-    const ligne = this.ligne();
+    const adresse = `/api/${this.ressource.chemin}`;
     this.enCours.set(true);
     try {
       await firstValueFrom(
-        ligne ? this.http.put(`${adresse}/${ligne.id}`, corps) : this.http.post(adresse, corps),
+        this.ligne
+          ? this.http.put(`${adresse}/${this.ligne.id}`, corps)
+          : this.http.post(adresse, corps),
       );
-      this.fermer();
-      this.enregistre.emit();
+      this.fenetre.close(true);
     } catch {
       // Message déjà affiché par l'intercepteur ; la saisie reste ouverte.
     } finally {
@@ -172,26 +197,30 @@ export class FormulaireCrud {
     }
   }
 
-  private validateurs(c: Champ, creation: boolean) {
+  private validateurs(c: Champ) {
     return [
-      ...(c.requis || (c.type === 'motdepasse' && creation) ? [Validators.required] : []),
+      ...(this.obligatoire(c) ? [Validators.required] : []),
       ...(c.type === 'motdepasse' ? [Validators.minLength(8)] : []),
       ...(c.type === 'email' ? [Validators.email] : []),
       ...(c.min !== undefined ? [Validators.min(c.min)] : []),
     ];
   }
 
-  private async chargerOptions(champs: Champ[]) {
-    const paires = await Promise.all(
-      champs.map(async (c): Promise<[string, Option[]]> => {
-        if (!c.source) {
-          return [c.cle, c.options ?? []];
-        }
-        const { chemin, libelle } = c.source;
-        const lignes = await firstValueFrom(this.http.get<Ligne[]>(`/api/${chemin}`));
-        return [c.cle, lignes.map((l) => ({ valeur: l.id, libelle: libelle(l) }))];
-      }),
-    );
-    return Object.fromEntries(paires);
+  private async chargerOptions() {
+    try {
+      const paires = await Promise.all(
+        this.ressource.champs.map(async (c): Promise<[string, Option[]]> => {
+          if (!c.source) {
+            return [c.cle, c.options ?? []];
+          }
+          const { chemin, libelle } = c.source;
+          const lignes = await firstValueFrom(this.http.get<Ligne[]>(`/api/${chemin}`));
+          return [c.cle, lignes.map((l) => ({ valeur: l.id, libelle: libelle(l) }))];
+        }),
+      );
+      this.options.set(Object.fromEntries(paires));
+    } catch {
+      this.fenetre.close(); // message déjà affiché par l'intercepteur
+    }
   }
 }

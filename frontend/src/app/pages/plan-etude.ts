@@ -1,5 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { Component, computed, input } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatIcon } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { lectureApi } from '../core/liste';
 import { Matiere, PlanEtude } from '../core/modeles';
@@ -9,15 +11,19 @@ type Colonne = 'volumeCours' | 'volumeTd' | 'volumeTp' | 'credit' | 'coefficient
 /** Plan d'étude présenté par unité d'enseignement, avec volumes horaires et totaux. */
 @Component({
   selector: 'app-plan-etude',
-  imports: [RouterLink],
+  imports: [MatButton, MatIcon, RouterLink],
   template: `
-    <a routerLink="/plans-etude" class="sans-impression">← Plans d'étude</a>
+    <a routerLink="/plans-etude" class="retour sans-impression"
+      ><mat-icon>arrow_back</mat-icon> Plans d'étude</a
+    >
     @if (plan.hasValue()) {
       <div class="entete">
         <h1>{{ plan.value().parcours }} – Semestre {{ plan.value().semestre }}</h1>
-        <button type="button" class="sans-impression" (click)="imprimer()">Imprimer / PDF</button>
+        <button matButton="outlined" class="sans-impression" (click)="imprimer()">
+          <mat-icon>print</mat-icon> Imprimer / PDF
+        </button>
       </div>
-      <div class="carte tableau">
+      <div class="panneau defilement">
         <table>
           <thead>
             <tr>
@@ -55,6 +61,28 @@ type Colonne = 'volumeCours' | 'volumeTd' | 'volumeTp' | 'credit' | 'coefficient
           </tfoot>
         </table>
       </div>
+    }
+  `,
+  styles: `
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      padding: 0.8rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+    thead th {
+      color: var(--mat-sys-on-surface-variant);
+    }
+    tfoot th {
+      border-bottom: 0;
+      background: var(--mat-sys-surface-container);
+    }
+    .nombre {
+      text-align: right;
     }
   `,
 })

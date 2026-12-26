@@ -1,5 +1,6 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { tap } from 'rxjs';
 import { Auth } from './auth';
@@ -10,6 +11,7 @@ export const erreursInterceptor: HttpInterceptorFn = (requete, suite) => {
   const notifications = inject(Notifications);
   const router = inject(Router);
   const auth = inject(Auth);
+  const dialogue = inject(MatDialog);
   if (requete.url.startsWith('/api/auth/')) {
     return suite(requete); // traité par Auth et l'écran de connexion
   }
@@ -18,6 +20,7 @@ export const erreursInterceptor: HttpInterceptorFn = (requete, suite) => {
       error: (e: HttpErrorResponse) => {
         if (e.status === 401) {
           auth.profil.set(null);
+          dialogue.closeAll();
           notifications.erreur('Votre session a expiré, reconnectez-vous.');
           void router.navigate(['/connexion'], { queryParams: { retour: router.url } });
         } else if (e.status === 0 || e.status === 504) {

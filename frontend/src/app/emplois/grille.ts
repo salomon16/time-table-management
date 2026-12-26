@@ -1,6 +1,10 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { MatButton, MatIconButton } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIcon } from '@angular/material/icon';
+import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { Observable, firstValueFrom } from 'rxjs';
 import { lectureApi } from '../core/liste';
@@ -21,9 +25,11 @@ interface Prise {
  */
 @Component({
   selector: 'app-grille',
-  imports: [DatePipe, FormulaireEmploi, RouterLink],
+  imports: [DatePipe, MatButton, MatIcon, MatIconButton, MatTooltip, RouterLink],
   template: `
-    <a routerLink="/emplois" class="sans-impression">← Emplois du temps</a>
+    <a routerLink="/emplois" class="retour sans-impression">
+      <mat-icon>arrow_back</mat-icon> Emplois du temps
+    </a>
     @if (emploi.hasValue()) {
       @let e = emploi.value();
       <div class="entete">
@@ -35,23 +41,30 @@ interface Prise {
           </p>
         </div>
         <div class="actions sans-impression">
-          <button type="button" (click)="formulaire.ouvrir(e)">Paramètres</button>
-          <button type="button" (click)="imprimer()">Imprimer / PDF</button>
+          <button matButton="outlined" (click)="parametrer(e)">
+            <mat-icon>tune</mat-icon> Paramètres
+          </button>
+          <button matButton="outlined" (click)="imprimer()">
+            <mat-icon>print</mat-icon> Imprimer / PDF
+          </button>
         </div>
       </div>
 
-      <p class="consigne sans-impression" aria-live="polite">
+      <div class="consigne sans-impression" [class.active]="prise()" aria-live="polite">
+        <mat-icon>{{ prise() ? 'touch_app' : 'info' }}</mat-icon>
         @if (prise(); as p) {
-          {{ consigne(p) }}
-          <button type="button" class="lien" (click)="prise.set(null)">Annuler</button>
+          <span>{{ consigne(p) }}</span>
+          <button matButton (click)="prise.set(null)">Annuler</button>
         } @else {
-          Glissez une matière dans une case, puis un enseignant et une salle. Vous pouvez aussi
-          cliquer sur un élément, puis sur la case.
+          <span>
+            Glissez une matière dans une case, puis un enseignant et une salle. Vous pouvez aussi
+            cliquer sur un élément, puis sur la case.
+          </span>
         }
-      </p>
+      </div>
 
       <div class="planning">
-        <div class="carte tableau">
+        <div class="panneau defilement">
           <table class="grille">
             <thead>
               <tr>
@@ -84,46 +97,58 @@ interface Prise {
                           (dragend)="prise.set(null)"
                         >
                           <strong>{{ s.matiere }}</strong>
-                          <span [class.manque]="!s.enseignant">
+                          <span class="ligne" [class.manque]="!s.enseignant">
+                            <mat-icon>person</mat-icon>
                             {{ s.enseignant ?? 'Enseignant à définir' }}
                             @if (s.enseignant) {
                               <button
                                 type="button"
-                                class="retirer"
+                                class="retirer sans-impression"
                                 [attr.aria-label]="'Retirer ' + s.enseignant"
                                 (click)="modifier(s, { enseignantId: null })"
                               >
-                                ×
+                                <mat-icon>close</mat-icon>
                               </button>
                             }
                           </span>
-                          <span [class.manque]="!s.salle">
+                          <span class="ligne" [class.manque]="!s.salle">
+                            <mat-icon>meeting_room</mat-icon>
                             {{ s.salle ?? 'Salle à définir' }}
                             @if (s.salle) {
                               <button
                                 type="button"
-                                class="retirer"
+                                class="retirer sans-impression"
                                 [attr.aria-label]="'Retirer la salle ' + s.salle"
                                 (click)="modifier(s, { salleId: null })"
                               >
-                                ×
+                                <mat-icon>close</mat-icon>
                               </button>
                             }
                           </span>
                           @if (!prise()) {
                             <span class="outils sans-impression">
-                              <button type="button" class="lien" (click)="tenir('seance', s.id)">
-                                Déplacer
+                              <button
+                                matIconButton
+                                matTooltip="Déplacer"
+                                aria-label="Déplacer"
+                                (click)="tenir('seance', s.id)"
+                              >
+                                <mat-icon>open_with</mat-icon>
                               </button>
-                              <button type="button" class="lien danger" (click)="supprimer(s)">
-                                Supprimer
+                              <button
+                                matIconButton
+                                matTooltip="Supprimer la séance"
+                                aria-label="Supprimer la séance"
+                                (click)="supprimer(s)"
+                              >
+                                <mat-icon>delete</mat-icon>
                               </button>
                             </span>
                           }
                         </div>
                       }
                       @if (prise() && !glisse()) {
-                        <button type="button" class="placer" (click)="poser(j, c.id)">
+                        <button matButton class="placer" (click)="poser(j, c.id)">
                           Placer ici
                           <span class="masque">{{ libelleJour(j) }} {{ c.libelle }}</span>
                         </button>
@@ -135,46 +160,218 @@ interface Prise {
             </tbody>
           </table>
           @if (!creneaux.isLoading() && !creneaux.value().length) {
-            <p class="discret">Aucun horaire défini : <a routerLink="/creneaux">ajoutez-en</a>.</p>
+            <p class="vide">Aucun horaire défini : <a routerLink="/creneaux">ajoutez-en</a>.</p>
           }
         </div>
 
-        <aside class="palette sans-impression">
+        <aside class="sans-impression">
           @for (section of sections(); track section.type) {
-            <section class="carte">
-              <h2>{{ section.titre }}</h2>
-              @for (item of section.items; track item.id) {
-                <button
-                  type="button"
-                  class="etiquette"
-                  draggable="true"
-                  [class]="section.type"
-                  [class.tenue]="tient(section.type, item.id)"
-                  [attr.aria-pressed]="tient(section.type, item.id)"
-                  (click)="tenir(section.type, item.id)"
-                  (dragstart)="glisser($event, section.type, item.id)"
-                  (dragend)="prise.set(null)"
-                >
-                  {{ item.nom }}
-                  @if (item.precision) {
-                    <small>{{ item.precision }}</small>
-                  }
-                </button>
-              } @empty {
-                <p class="discret">{{ section.vide }}</p>
-              }
+            <section class="panneau palette">
+              <h2>
+                <mat-icon>{{ section.icone }}</mat-icon> {{ section.titre }}
+              </h2>
+              <div class="etiquettes">
+                @for (item of section.items; track item.id) {
+                  <button
+                    type="button"
+                    class="etiquette"
+                    draggable="true"
+                    [class.tenue]="tient(section.type, item.id)"
+                    [attr.aria-pressed]="tient(section.type, item.id)"
+                    (click)="tenir(section.type, item.id)"
+                    (dragstart)="glisser($event, section.type, item.id)"
+                    (dragend)="prise.set(null)"
+                  >
+                    <mat-icon>drag_indicator</mat-icon>
+                    <span>
+                      {{ item.nom }}
+                      @if (item.precision) {
+                        <small>{{ item.precision }}</small>
+                      }
+                    </span>
+                  </button>
+                } @empty {
+                  <p class="discret">{{ section.vide }}</p>
+                }
+              </div>
             </section>
           }
         </aside>
       </div>
     }
-    <app-formulaire-emploi #formulaire (enregistre)="recharger()" />
+  `,
+  styles: `
+    .consigne {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 3rem;
+      padding: 0.25rem 1rem;
+      margin-bottom: 1rem;
+      border-radius: 12px;
+      background: var(--mat-sys-surface-container-high);
+    }
+    .consigne mat-icon {
+      flex: none;
+    }
+    .consigne.active {
+      color: var(--mat-sys-on-primary-container);
+      background: var(--mat-sys-primary-container);
+    }
+    .planning {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 17rem;
+      gap: 1rem;
+      align-items: start;
+    }
+    .grille {
+      width: 100%;
+      min-width: 46rem;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+    .grille th {
+      padding: 0.75rem;
+      text-align: left;
+      font-weight: 600;
+    }
+    .grille thead th {
+      color: var(--mat-sys-on-surface-variant);
+    }
+    .grille th:first-child {
+      width: 6.5rem;
+    }
+    .grille td {
+      height: 7.5rem;
+      padding: 0.35rem;
+      vertical-align: top;
+      border: solid var(--mat-sys-outline-variant);
+      border-width: 1px 0 0 1px;
+    }
+    .grille tbody th {
+      border-top: 1px solid var(--mat-sys-outline-variant);
+    }
+    .possible {
+      outline: 2px dashed var(--mat-sys-primary);
+      outline-offset: -4px;
+    }
+    .impossible {
+      background: var(--mat-sys-surface-container-high);
+    }
+    .seance {
+      position: relative;
+      display: grid;
+      gap: 0.25rem;
+      padding: 0.6rem 0.7rem;
+      border-radius: 10px;
+      border-left: 4px solid var(--mat-sys-primary);
+      color: var(--mat-sys-on-primary-container);
+      background: var(--mat-sys-primary-container);
+      cursor: grab;
+    }
+    .seance.tp {
+      border-left-color: var(--mat-sys-tertiary);
+      color: var(--mat-sys-on-tertiary-container);
+      background: var(--mat-sys-tertiary-container);
+    }
+    .tenue {
+      box-shadow: 0 0 0 2px var(--mat-sys-primary);
+    }
+    .ligne {
+      display: flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .ligne mat-icon {
+      flex: none;
+      width: 1rem;
+      height: 1rem;
+      font-size: 1rem;
+    }
+    .manque {
+      font-style: italic;
+      color: var(--mat-sys-error);
+    }
+    .retirer {
+      display: inline-flex;
+      padding: 0.2rem;
+      border: 0;
+      border-radius: 50%;
+      color: inherit;
+      background: none;
+      cursor: pointer;
+    }
+    .outils {
+      display: flex;
+      justify-content: flex-end;
+      margin: -0.35rem -0.4rem -0.4rem 0;
+    }
+    .placer {
+      width: 100%;
+      margin-top: 0.35rem;
+    }
+    .palette {
+      padding: 1rem;
+    }
+    .palette h2 {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .etiquettes {
+      display: grid;
+      gap: 0.4rem;
+      max-height: 19rem;
+      overflow-y: auto;
+      padding: 2px;
+    }
+    .etiquette {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.4rem 0.5rem;
+      border: 1px solid var(--mat-sys-outline-variant);
+      border-radius: 10px;
+      font: inherit;
+      text-align: left;
+      color: inherit;
+      background: var(--mat-sys-surface-container-lowest);
+      cursor: grab;
+    }
+    .etiquette:hover {
+      background: var(--mat-sys-surface-container-high);
+    }
+    .etiquette mat-icon {
+      flex: none;
+      color: var(--mat-sys-outline);
+    }
+    .etiquette small {
+      display: block;
+      color: var(--mat-sys-on-surface-variant);
+    }
+    @media (max-width: 1100px) {
+      .planning {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    @media print {
+      .planning {
+        display: block;
+      }
+      .seance {
+        print-color-adjust: exact;
+      }
+      .grille td {
+        height: 5.5rem;
+      }
+    }
   `,
 })
 export class Grille {
   readonly id = input.required<string>();
 
   private readonly http = inject(HttpClient);
+  private readonly dialogue = inject(MatDialog);
   private readonly notifications = inject(Notifications);
   protected readonly libelleJour = libelleJour;
 
@@ -197,18 +394,21 @@ export class Grille {
       {
         type: 'matiere' as const,
         titre: 'Matières',
+        icone: 'menu_book',
         vide: "Aucun plan d'étude pour ce parcours et ce semestre.",
         items: matieres.map((m) => ({ id: m.id, nom: m.nom, precision: m.type })),
       },
       {
         type: 'enseignant' as const,
         titre: 'Enseignants',
+        icone: 'person',
         vide: 'Aucun enseignant dans ce département.',
         items: enseignants.map((e) => ({ id: e.id, nom: e.nom, precision: '' })),
       },
       {
         type: 'salle' as const,
         titre: 'Salles',
+        icone: 'meeting_room',
         vide: 'Aucune salle disponible dans ce département.',
         items: salles.map((s) => ({
           id: s.id,
@@ -342,11 +542,18 @@ export class Grille {
     return this.appliquer(this.http.delete<Seance[]>(`/api/seances/${seance.id}`));
   }
 
-  protected recharger() {
-    this.notifications.succes('Paramètres enregistrés.');
-    this.emploi.reload();
-    this.palette.reload();
-    this.seances.reload();
+  protected async parametrer(emploi: Emploi) {
+    const fenetre = this.dialogue.open<FormulaireEmploi, Emploi, Emploi>(FormulaireEmploi, {
+      data: emploi,
+      width: '40rem',
+      maxWidth: '95vw',
+    });
+    if (await firstValueFrom(fenetre.afterClosed())) {
+      this.notifications.succes('Paramètres enregistrés.');
+      this.emploi.reload();
+      this.palette.reload();
+      this.seances.reload();
+    }
   }
 
   protected imprimer() {

@@ -1,31 +1,20 @@
-import { Injectable, signal } from '@angular/core';
-
-interface Notification {
-  id: number;
-  texte: string;
-  erreur: boolean;
-}
+import { Injectable, inject } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
 @Injectable({ providedIn: 'root' })
 export class Notifications {
-  private suivant = 0;
-  readonly liste = signal<Notification[]>([]);
+  private readonly barre = inject(MatSnackBar);
 
   succes(texte: string) {
-    this.ajouter(texte, false, 3500);
+    this.barre.open(texte, undefined, { duration: 3500, verticalPosition: 'top' });
   }
 
   erreur(texte: string) {
-    this.ajouter(texte, true, 9000);
-  }
-
-  fermer(id: number) {
-    this.liste.update((l) => l.filter((n) => n.id !== id));
-  }
-
-  private ajouter(texte: string, erreur: boolean, duree: number) {
-    const id = this.suivant++;
-    this.liste.update((l) => [...l.slice(-1), { id, texte, erreur }]);
-    setTimeout(() => this.fermer(id), duree);
+    this.barre.open(texte, 'Fermer', {
+      duration: 9000,
+      verticalPosition: 'top',
+      panelClass: 'erreur',
+      politeness: 'assertive',
+    });
   }
 }

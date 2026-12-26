@@ -5,7 +5,7 @@ Gestion des emplois du temps universitaires. Projet de fin d'études, écrit en 
 
 | Dossier | Contenu |
 | --- | --- |
-| `frontend/` | Interface Angular 22 |
+| `frontend/` | Interface Angular 22 et Angular Material, thèmes clair et sombre |
 | `backend/` | API REST Spring Boot 4 (Java 21), JPA, Flyway, PostgreSQL |
 | `time-table-management-*`, `pom.xml` | Ancienne application Java EE, conservée comme référence |
 

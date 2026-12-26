@@ -28,6 +28,8 @@ export interface Ressource {
   admin?: boolean;
   /** Ajoute un lien « Consulter » vers /chemin/:id. */
   detail?: boolean;
+  /** Propose aux administrateurs l'import d'enseignants fictifs. */
+  importFictif?: boolean;
 }
 
 const nom: Champ = { cle: 'nom', libelle: 'Nom', requis: true };
@@ -245,6 +247,7 @@ export const RESSOURCES: Ressource[] = [
   {
     chemin: 'enseignants',
     titre: 'Enseignants',
+    importFictif: true,
     colonnes: [
       ['nom', 'Nom'],
       ['prenom', 'Prénom'],

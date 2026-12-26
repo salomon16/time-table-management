@@ -68,6 +68,14 @@ HTTPS et définir `SERVER_SERVLET_SESSION_COOKIE_SECURE=true`.
 cd backend && mvn test
 ```
 
+## Importer des enseignants fictifs
+
+Sur l'écran Enseignants, un administrateur dispose d'un bouton « Importer ». Il crée jusqu'à 100
+enseignants fictifs à partir de l'API publique [randomuser.me](https://randomuser.me), appelée par le
+backend. Le grade, le statut, la spécialité et les disponibilités sont tirés au sort parmi les données
+déjà saisies. Leur CIN commence par `FICTIF-`, ce qui permet de les retrouver avec la recherche par
+« example.com » ou « FICTIF ». La propriété `edt.import.enseignants-url` change l'adresse de l'API.
+
 ## Règles de placement d'une séance
 
 Une séance est refusée, avec toutes les raisons affichées, si :

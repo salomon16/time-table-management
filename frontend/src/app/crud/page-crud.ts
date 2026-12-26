@@ -2,15 +2,17 @@ import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { Auth } from '../core/auth';
 import { lectureApi } from '../core/liste';
 import { Notifications } from '../core/notifications';
 import { telechargerCsv } from './csv';
 import { FormulaireCrud } from './formulaire-crud';
+import { ImportEnseignants } from './import-enseignants';
 import { Ligne, Ressource } from './ressources';
 
 @Component({
   selector: 'app-page-crud',
-  imports: [FormulaireCrud, RouterLink],
+  imports: [FormulaireCrud, ImportEnseignants, RouterLink],
   template: `
     <div class="entete">
       <h1>{{ ressource().titre }}</h1>
@@ -22,6 +24,10 @@ import { Ligne, Ressource } from './ressources';
           [value]="recherche()"
           (input)="recherche.set($any($event.target).value)"
         />
+        @if (ressource().importFictif && auth.admin()) {
+          <button type="button" (click)="importFictif.ouvrir()">Importer</button>
+          <app-import-enseignants #importFictif (importe)="lignes.reload()" />
+        }
         <button type="button" (click)="exporter()">Exporter (Excel)</button>
         <button type="button" (click)="imprimer()">Imprimer / PDF</button>
         <button type="button" class="principal" (click)="formulaire.ouvrir(null)">Ajouter</button>
@@ -79,6 +85,7 @@ export class PageCrud {
   /** Fournie par les données de la route. */
   readonly ressource = input.required<Ressource>();
 
+  protected readonly auth = inject(Auth);
   private readonly http = inject(HttpClient);
   private readonly notifications = inject(Notifications);
   protected readonly recherche = signal('');

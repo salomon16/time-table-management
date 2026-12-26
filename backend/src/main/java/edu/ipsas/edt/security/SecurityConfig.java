@@ -23,7 +23,7 @@ public class SecurityConfig {
         return http
                 .csrf(csrf -> csrf.spa())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/utilisateurs/**").hasRole("ADMIN")
+                        .requestMatchers("/api/utilisateurs/**", "/api/imports/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll()) // fichiers de l'interface Angular
                 .formLogin(form -> form

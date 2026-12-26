@@ -24,6 +24,12 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.NOT_FOUND, "Cet élément n'existe pas ou plus.", List.of());
     }
 
+    public static ApiException serviceExterne(String message, Throwable cause) {
+        ApiException e = new ApiException(HttpStatus.BAD_GATEWAY, message, List.of());
+        e.initCause(cause);
+        return e;
+    }
+
     public static ApiException conflit(List<String> conflits) {
         return new ApiException(HttpStatus.CONFLICT, String.join(" ", conflits), conflits);
     }

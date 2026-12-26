@@ -39,8 +39,14 @@ cd backend
 EDT_ADMIN_PASSWORD='un mot de passe solide' mvn spring-boot:run
 ```
 
-Flyway crée les tables au premier démarrage. Ajouter `-Dspring-boot.run.profiles=demo` sur une base
-vide pour y charger les données d'exemple.
+Flyway crée les tables au premier démarrage. Pour charger les données d'exemple, démarrer une fois avec
+le profil `demo`, avant toute saisie (le compte administrateur peut déjà exister). Sous PowerShell :
+
+```powershell
+mvn spring-boot:run "-Dspring-boot.run.profiles=demo"
+```
+
+Les données restent ensuite dans la base, avec ou sans ce profil.
 
 | Variable | Rôle | Défaut |
 | --- | --- | --- |

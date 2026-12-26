@@ -5,6 +5,9 @@ spring:
     url: ${EDT_DB_URL:jdbc:postgresql://localhost:5432/edt}
     username: ${EDT_DB_USER:edt}
     password: ${EDT_DB_PASSWORD:edt}
+  flyway:
+    # Permet de redémarrer sans le profil demo une fois les données d'exemple chargées.
+    ignore-migration-patterns: ["*:future", "repeatable:missing"]
   jpa:
     open-in-view: false
     hibernate.ddl-auto: validate
